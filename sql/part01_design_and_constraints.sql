@@ -60,3 +60,48 @@ SELECT COUNT(*) AS reviews,
        ROUND(AVG(rating), 2) AS avg_rating,
        SUM(is_verified) AS verified_reviews
 FROM product_reviews;
+
+
+-- Task 1.3 testing the constraints
+-- these three inserts fail on purpose so i left them commented out
+-- remove the comment marks from one of them at a time to see the error
+
+-- fails the CHECK because rating is 6
+-- INSERT INTO product_reviews (product_id, customer_id, rating, review_text)
+-- VALUES (2, 3, 6, 'Amazing');
+
+-- fails UNIQUE because customer 2 already reviewed product 1
+-- INSERT INTO product_reviews (product_id, customer_id, rating, review_text)
+-- VALUES (1, 2, 1, 'Changed my mind');
+
+-- fails the FOREIGN KEY because product 99 does not exist
+-- INSERT INTO product_reviews (product_id, customer_id, rating, review_text)
+-- VALUES (99, 3, 4, 'Ghost product');
+
+-- this one works and uses the default values for is_verified and review_date
+INSERT INTO product_reviews (product_id, customer_id, rating, review_text)
+VALUES (6, 21, 4, 'Perfect day pack');
+
+SELECT review_id, product_id, customer_id, rating, is_verified, review_date
+FROM product_reviews
+WHERE product_id = 6 AND customer_id = 21;
+
+
+-- Task 1.4 new column and two indexes
+ALTER TABLE products ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1;
+
+-- out of stock products are not active
+UPDATE products
+SET is_active = 0
+WHERE stock_quantity = 0;
+
+CREATE INDEX idx_orders_customer ON orders(customer_id);
+CREATE INDEX idx_orders_date ON orders(order_date);
+
+-- the plan should say it uses idx_orders_customer
+EXPLAIN QUERY PLAN
+SELECT * FROM orders WHERE customer_id = 5;
+
+SELECT product_id, sku, product_name, stock_quantity, is_active
+FROM products
+WHERE is_active = 0;
