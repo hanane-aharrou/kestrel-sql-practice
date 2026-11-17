@@ -50,3 +50,46 @@ SELECT
 FROM segmented
 GROUP BY segment
 ORDER BY revenue DESC;
+
+
+-- Task 6.3 org chart with a recursive CTE
+-- the first part finds the CEO, the second part keeps adding the people below
+-- it stops by itself when nobody new is found
+WITH RECURSIVE org AS (
+    SELECT employee_id, first_name, last_name, job_title,
+           1 AS level,
+           first_name AS path
+    FROM employees
+    WHERE manager_id IS NULL
+
+    UNION ALL
+
+    SELECT e.employee_id, e.first_name, e.last_name, e.job_title,
+           org.level + 1,
+           org.path || ' > ' || e.first_name
+    FROM employees e
+    JOIN org ON e.manager_id = org.employee_id
+)
+SELECT level,
+       first_name || ' ' || last_name AS employee_name,
+       job_title,
+       path
+FROM org
+ORDER BY path;
+
+
+-- Task 6.4 every day in December with the number of orders
+-- recursive CTE that adds one day each time until the 31st
+-- COUNT(o.order_id) gives 0 for empty days, COUNT(*) would give 1
+WITH RECURSIVE days(day) AS (
+    SELECT '2025-12-01'
+    UNION ALL
+    SELECT date(day, '+1 day') FROM days WHERE day < '2025-12-31'
+)
+SELECT d.day,
+       strftime('%w', d.day) AS weekday,
+       COUNT(o.order_id) AS orders
+FROM days d
+LEFT JOIN orders o ON o.order_date = d.day
+GROUP BY d.day
+ORDER BY d.day;
