@@ -38,3 +38,54 @@ SELECT product_name,
        DENSE_RANK() OVER (ORDER BY units_sold DESC) AS dense_rank
 FROM units
 ORDER BY units_sold DESC, product_name;
+
+
+-- Task 7.3 top 2 products by revenue in each category
+-- this is the top N per group pattern, CTE plus ROW_NUMBER plus a filter
+WITH product_revenue AS (
+    SELECT c.category_name, p.product_name,
+           ROUND(SUM(oi.quantity * oi.unit_price * (1 - oi.discount_pct)), 2) AS revenue
+    FROM orders o
+    JOIN order_items oi ON oi.order_id = o.order_id
+    JOIN products p ON p.product_id = oi.product_id
+    JOIN categories c ON c.category_id = p.category_id
+    WHERE o.order_status <> 'Cancelled'
+    GROUP BY c.category_name, p.product_name
+),
+ranked AS (
+    SELECT category_name, product_name, revenue,
+           ROW_NUMBER() OVER (PARTITION BY category_name ORDER BY revenue DESC) AS rn
+    FROM product_revenue
+)
+SELECT category_name, rn, product_name, revenue
+FROM ranked
+WHERE rn <= 2
+ORDER BY category_name, rn;
+
+
+-- Task 7.4 customers in 4 groups by spend
+-- NTILE(4) splits them into 4 groups that are almost the same size
+WITH spend AS (
+    SELECT c.customer_id,
+           c.first_name || ' ' || c.last_name AS customer_name,
+           ROUND(SUM(oi.quantity * oi.unit_price * (1 - oi.discount_pct)), 2) AS total_spent
+    FROM customers c
+    JOIN orders o ON o.customer_id = c.customer_id
+    JOIN order_items oi ON oi.order_id = o.order_id
+    WHERE o.order_status <> 'Cancelled'
+    GROUP BY c.customer_id, customer_name
+),
+bucketed AS (
+    SELECT customer_name, total_spent,
+           NTILE(4) OVER (ORDER BY total_spent DESC) AS spend_quartile
+    FROM spend
+)
+SELECT customer_name, total_spent, spend_quartile,
+       CASE spend_quartile
+           WHEN 1 THEN 'Top 25%'
+           WHEN 2 THEN 'Upper middle'
+           WHEN 3 THEN 'Lower middle'
+           ELSE 'Bottom 25%'
+       END AS quartile_label
+FROM bucketed
+ORDER BY total_spent DESC;
